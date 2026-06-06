@@ -1,0 +1,20 @@
+[project]
+name = "intervals-icu-mcp"
+version = "0.1.0"
+description = "MCP server for the Intervals.icu training platform API"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "fastmcp>=2.14.7,<3.0.0",
+    "httpx>=0.28.1",
+    "python-dotenv>=1.2.2",
+]
+
+[project.scripts]
+intervals-icu-mcp = "server:mcp.run"
+
+[tool.fastmcp]
+server = "server:mcp"
+
+[tool.uv]
+exclude-newer = "7 days"
