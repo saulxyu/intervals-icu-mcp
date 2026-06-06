@@ -111,6 +111,7 @@ def list_wellness(
     oldest: str,
     newest: str,
     athlete_id: str = ATHLETE_ID,
+    cols: str | None = None,
 ) -> Any:
     """Get daily wellness records for a date range.
 
@@ -118,11 +119,13 @@ def list_wellness(
         oldest: Start date (YYYY-MM-DD).
         newest: End date (YYYY-MM-DD).
         athlete_id: Athlete ID (defaults to configured athlete).
+        cols: Comma-separated extra columns to include, e.g.
+              "ctl,atl,rampRate,ctlLoad,atlLoad,eftp" for fitness metrics.
     """
-    return _get(
-        f"/api/v1/athlete/{athlete_id}/wellness",
-        params={"oldest": oldest, "newest": newest},
-    )
+    params: dict = {"oldest": oldest, "newest": newest}
+    if cols:
+        params["cols"] = cols
+    return _get(f"/api/v1/athlete/{athlete_id}/wellness", params=params)
 
 
 @mcp.tool
@@ -349,6 +352,16 @@ def get_athlete_summary(
     if tags:
         params["tags"] = tags
     return _get(f"/api/v1/athlete/{athlete_id}/athlete-summary", params=params)
+
+
+@mcp.tool
+def get_athlete(athlete_id: str = ATHLETE_ID) -> Any:
+    """Get athlete profile including FTP, eFTP, max HR, LTHR, and sport-specific thresholds.
+
+    Args:
+        athlete_id: Athlete ID (defaults to configured athlete).
+    """
+    return _get(f"/api/v1/athlete/{athlete_id}")
 
 
 @mcp.tool
