@@ -374,5 +374,9 @@ def list_calendars(athlete_id: str = ATHLETE_ID) -> Any:
     return _get(f"/api/v1/athlete/{athlete_id}/calendars")
 
 
-if __name__ == "__main__":
+def main():
     mcp.run()
+
+
+if __name__ == "__main__":
+    main()
