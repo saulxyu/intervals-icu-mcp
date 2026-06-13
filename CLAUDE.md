@@ -39,6 +39,10 @@ Everything lives in `server.py`. It creates a single `FastMCP` instance (`mcp`) 
 
 Copy `.env.example` to `.env` to configure.
 
+## API reference
+
+The full Intervals.icu OpenAPI spec is available locally at `references/intervals-icu-openapi-spec.json`. Consult this file first before attempting to fetch API documentation from the web.
+
 ## Dependency policy
 
 `[tool.uv] exclude-newer = "7 days"` — packages newer than 7 days are not used. When updating dependencies, be aware that very recently published packages will be excluded.
