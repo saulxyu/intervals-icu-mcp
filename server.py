@@ -226,6 +226,64 @@ def delete_event(event_id: str, athlete_id: str = ATHLETE_ID) -> dict:
     return _delete(f"/api/v1/athlete/{athlete_id}/events/{event_id}")
 
 
+@mcp.tool
+def bulk_delete_events(
+    events: list[dict],
+    athlete_id: str = ATHLETE_ID,
+) -> Any:
+    """Delete multiple calendar events by id or external_id.
+
+    Each item must have at least one of 'id' (int) or 'external_id' (str).
+    If both are supplied, external_id takes precedence. Events that do not
+    exist are silently ignored. Returns {"eventsDeleted": <count>}.
+
+    Args:
+        events: List of dicts, each with 'id' and/or 'external_id'.
+        athlete_id: Athlete ID (defaults to configured athlete).
+    """
+    return _put(f"/api/v1/athlete/{athlete_id}/events/bulk-delete", json=events)
+
+
+@mcp.tool
+def bulk_create_events(
+    events: list[dict],
+    athlete_id: str = ATHLETE_ID,
+    upsert: bool = False,
+    upsert_on_uid: bool = False,
+    update_plan_applied: bool = False,
+) -> Any:
+    """Create multiple calendar events in a single request.
+
+    Accepts the same fields as create_event for each item. Supports upsert
+    modes to update existing events instead of creating duplicates.
+
+    Args:
+        events: List of event dicts. Required fields per event: category,
+                start_date_local (YYYY-MM-DDTHH:MM:SS).
+        athlete_id: Athlete ID (defaults to configured athlete).
+        upsert: If True, update events with matching external_id (created by
+                the same OAuth application) instead of creating new ones.
+        upsert_on_uid: If True (and upsert=False), update events with matching
+                uid instead of creating new ones. For TARGET category events,
+                existing matching targets for the date and type are updated.
+        update_plan_applied: If True, stamp all created/updated events with
+                the current time as their plan_applied date.
+    """
+    params: dict = {
+        "upsert": upsert,
+        "upsertOnUid": upsert_on_uid,
+        "updatePlanApplied": update_plan_applied,
+    }
+    with _client() as c:
+        r = c.post(
+            f"/api/v1/athlete/{athlete_id}/events/bulk",
+            json=events,
+            params=params,
+        )
+        r.raise_for_status()
+        return r.json()
+
+
 # ── Workouts ──────────────────────────────────────────────────────────────────
 
 @mcp.tool
