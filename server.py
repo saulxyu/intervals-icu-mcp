@@ -66,20 +66,20 @@ def _delete(path: str) -> dict:
 @mcp.tool
 def list_activities(
     oldest: str,
-    newest: str,
+    newest: str | None = None,
     athlete_id: str = ATHLETE_ID,
 ) -> Any:
     """List activities for an athlete within a date range.
 
     Args:
         oldest: Start date (YYYY-MM-DD or YYYY-MM-DDTHH:MM:SS).
-        newest: End date (YYYY-MM-DD or YYYY-MM-DDTHH:MM:SS).
+        newest: End date (YYYY-MM-DD or YYYY-MM-DDTHH:MM:SS). Optional.
         athlete_id: Athlete ID (defaults to configured athlete; use 'i0' for self).
     """
-    return _get(
-        f"/api/v1/athlete/{athlete_id}/activities",
-        params={"oldest": oldest, "newest": newest},
-    )
+    params: dict = {"oldest": oldest}
+    if newest:
+        params["newest"] = newest
+    return _get(f"/api/v1/athlete/{athlete_id}/activities", params=params)
 
 
 @mcp.tool
@@ -190,7 +190,11 @@ def get_event(event_id: str, athlete_id: str = ATHLETE_ID) -> Any:
 
 
 @mcp.tool
-def create_event(event: dict, athlete_id: str = ATHLETE_ID) -> Any:
+def create_event(
+    event: dict,
+    athlete_id: str = ATHLETE_ID,
+    upsert_on_uid: bool = False,
+) -> Any:
     """Create a new calendar event (planned workout, race, note, etc.).
 
     Required fields: category, start_date_local (YYYY-MM-DDTHH:MM:SS).
@@ -199,8 +203,16 @@ def create_event(event: dict, athlete_id: str = ATHLETE_ID) -> Any:
     Args:
         event: Dict with event fields.
         athlete_id: Athlete ID (defaults to configured athlete).
+        upsert_on_uid: If True, update the event with matching uid instead of creating a new one.
     """
-    return _post(f"/api/v1/athlete/{athlete_id}/events", json=event)
+    with _client() as c:
+        r = c.post(
+            f"/api/v1/athlete/{athlete_id}/events",
+            json=event,
+            params={"upsertOnUid": upsert_on_uid},
+        )
+        r.raise_for_status()
+        return r.json()
 
 
 @mcp.tool
@@ -421,15 +433,6 @@ def get_athlete(athlete_id: str = ATHLETE_ID) -> Any:
     """
     return _get(f"/api/v1/athlete/{athlete_id}")
 
-
-@mcp.tool
-def list_calendars(athlete_id: str = ATHLETE_ID) -> Any:
-    """List all calendars for an athlete.
-
-    Args:
-        athlete_id: Athlete ID (defaults to configured athlete).
-    """
-    return _get(f"/api/v1/athlete/{athlete_id}/calendars")
 
 
 def main():

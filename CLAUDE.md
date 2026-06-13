@@ -28,7 +28,7 @@ Everything lives in `server.py`. It creates a single `FastMCP` instance (`mcp`) 
 - Events (calendar) — `list_events`, `get_event`, `create_event`, `update_event`, `delete_event`, `bulk_create_events`, `bulk_delete_events`
 - Workouts — `list_workouts`, `get_workout`, `create_workout`, `update_workout`, `delete_workout`
 - Folders — `list_folders`, `create_folder`, `update_folder`, `delete_folder`
-- Athlete — `get_athlete_summary`, `list_calendars`
+- Athlete — `get_athlete_summary`, `get_athlete`
 
 ## Environment variables
 
