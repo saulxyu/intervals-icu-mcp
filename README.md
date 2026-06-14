@@ -2,31 +2,6 @@
 
 An MCP server that wraps the [Intervals.icu](https://intervals.icu) training platform API, exposing athlete data (activities, wellness, calendar events, workouts) as tools for AI assistants.
 
-## Setup
-
-1. Copy `.env.example` to `.env` and fill in your credentials:
-   ```
-   INTERVALS_ICU_API_KEY=your_api_key_here
-   INTERVALS_ICU_ATHLETE_ID=i0
-   ```
-   Your API key is found in Intervals.icu under **Settings → API Key**.
-
-2. Install dependencies:
-   ```bash
-   uv sync
-   ```
-
-## Running
-
-```bash
-uv run python server.py
-```
-
-Or via the FastMCP CLI:
-```bash
-uv run fastmcp run server.py
-```
-
 ## Claude Desktop
 
 Add to `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS):
@@ -36,10 +11,10 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS)
   "mcpServers": {
     "intervals-icu": {
       "command": "uv",
-      "args": ["run", "--project", "/absolute/path/to/intervals-icu-mcp", "intervals-icu-mcp"],
+      "args": ["run", "--project", "{{absolute path to intervals-icu-mcp folder}}", "intervals-icu-mcp"],
       "env": {
-        "INTERVALS_ICU_API_KEY": "your-api-key-here",
-        "INTERVALS_ICU_ATHLETE_ID": "i0"
+        "INTERVALS_ICU_API_KEY": "{{your API key}}",
+        "INTERVALS_ICU_ATHLETE_ID": "{{your athlete ID}}"
       }
     }
   }
@@ -49,7 +24,7 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS)
 ## Available Tools
 
 | Tool | Description |
-|---|---|
+| --- | --- |
 | `list_activities` | List activities for a date range |
 | `get_activity` | Get a single activity (optionally with interval data) |
 | `update_activity` | Update activity fields (name, FTP, etc.) |
@@ -73,6 +48,31 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS)
 | `get_athlete_summary` | Get athlete overview for a date range |
 | `list_calendars` | List all calendars |
 
-## Authentication
+## Local Dev Setup
 
-Uses HTTP Basic Auth with `API_KEY` as the username and your key as the password — the format Intervals.icu requires for API access. Use `i0` as the athlete ID to always reference the authenticated user.
+1. Copy `.env.example` to `.env` and fill in your credentials:
+
+   ```code
+   INTERVALS_ICU_API_KEY=your_api_key_here
+   INTERVALS_ICU_ATHLETE_ID=i0
+   ```
+
+   Your API key is found in Intervals.icu under **Settings → API Key**.
+
+2. Install dependencies:
+
+   ```bash
+   uv sync
+   ```
+
+## Running
+
+```bash
+uv run python server.py
+```
+
+Or via the FastMCP CLI:
+
+```bash
+uv run fastmcp run server.py
+```
