@@ -21,6 +21,20 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS)
 }
 ```
 
+## Remote (Prefect Horizon / FastMCP Cloud)
+
+1. Sign in at [horizon.prefect.io](https://horizon.prefect.io) with GitHub and select this repo.
+2. Set the entrypoint to `server.py:mcp`.
+3. Turn **Authentication on**. The server holds your API key and can delete data, so never deploy it without auth.
+4. Add the environment variable `INTERVALS_ICU_API_KEY` (and optionally `INTERVALS_ICU_ATHLETE_ID`) in the server's settings.
+5. Deploy. The server is served at `https://<server-name>.fastmcp.app/mcp`, and pushes to `main` redeploy it.
+
+Connect from claude.ai via **Settings → Connectors → Add custom connector** with that URL, or from Claude Code:
+
+```bash
+claude mcp add --transport http intervals-icu https://<server-name>.fastmcp.app/mcp
+```
+
 ## Available Tools
 
 | Tool | Description |

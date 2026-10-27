@@ -25,6 +25,8 @@ mcp = FastMCP(
 
 
 def _client() -> httpx.Client:
+    if not API_KEY:
+        raise RuntimeError("INTERVALS_ICU_API_KEY is not set")
     return httpx.Client(
         base_url=BASE_URL,
         auth=("API_KEY", API_KEY),
