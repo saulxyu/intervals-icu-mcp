@@ -39,17 +39,28 @@ claude mcp add --transport http intervals-icu https://<server-name>.fastmcp.app/
 
 | Tool | Description |
 | --- | --- |
-| `list_activities` | List activities for a date range |
+| `list_activities` | List activities for a date range (optional `fields`, `limit`, `route_id`) |
 | `get_activity` | Get a single activity (optionally with interval data) |
 | `update_activity` | Update activity fields (name, FTP, etc.) |
+| `get_activity_streams` | Time-series data (HR, pace, distance…) downsampled into compact arrays |
+| `get_interval_stats` | Interval-style stats (avg HR, pace, GAP, decoupling) for any index range |
+| `find_best_efforts` | Best efforts of a fixed distance or duration within an activity |
+| `get_activity_pace_curve` | Best-pace curve for one activity |
+| `get_athlete_pace_curves` | Season best-pace curves with critical speed (CS) model, in min/km |
+| `get_activity_pace_curves_range` | Each activity's best pace at chosen distances over a date range |
+| `search_intervals` | Find activities with intervals of a given duration and intensity |
+| `get_sft_analysis` | Sub-max fatigue test analysis (GREEN/AMBER/RED…) |
 | `list_wellness` | Get daily wellness records for a date range |
 | `get_wellness` | Get wellness data for a specific day |
 | `update_wellness` | Create or update wellness data for a day |
-| `list_events` | List calendar events for a date range |
+| `update_wellness_bulk` | Update wellness fields for several days at once |
+| `list_events` | List calendar events (optional `category`, `resolve`, `fields`, `limit`) |
 | `get_event` | Get a single calendar event |
 | `create_event` | Create a planned workout, race, or note |
 | `update_event` | Update a calendar event |
 | `delete_event` | Delete a calendar event |
+| `bulk_create_events` | Create several calendar events at once |
+| `bulk_delete_events` | Delete several calendar events by id or external_id |
 | `list_workouts` | List saved workouts |
 | `get_workout` | Get a single saved workout |
 | `create_workout` | Create a saved workout |
@@ -60,7 +71,11 @@ claude mcp add --transport http intervals-icu https://<server-name>.fastmcp.app/
 | `update_folder` | Update a workout folder |
 | `delete_folder` | Delete a workout folder |
 | `get_athlete_summary` | Get athlete overview for a date range |
-| `list_calendars` | List all calendars |
+| `get_athlete` | Athlete profile with sport settings |
+| `get_sport_settings` | Thresholds and zones for a sport, with pace in min/km |
+| `update_sport_settings` | Change threshold pace (min/km), LTHR, max HR, zones or SFT settings |
+
+Running pace is stored by Intervals.icu as speed in m/s; tools that return pace add `*_min_km` fields alongside.
 
 ## Local Dev Setup
 
