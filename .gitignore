@@ -1,4 +1,22 @@
+# Claude Code
+.claude/
+
+# Python
 __pycache__/
-*.pyc
+
+# Virtual environment
 .venv/
+
+# Environment variables
 .env
+
+# Distribution / packaging
+dist/
+build/
+*.egg-info/
+
+# uv cache
+.uv/
+
+# VS Code — keep extensions.json, ignore personal settings
+.vscode/settings.json

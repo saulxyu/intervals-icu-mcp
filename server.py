@@ -29,15 +29,6 @@ mcp = FastMCP(
 )
 
 
-# ── Tool annotations ──────────────────────────────────────────────────────────
-# MCP hint annotations (readOnlyHint / destructiveHint / idempotentHint /
-# openWorldHint) declared on every tool below. The domain of discourse is
-# closed — a fixed, enumerable set of Intervals.icu API endpoints with no
-# interaction with arbitrary external entities (unlike e.g. a web search
-# tool) — so openWorldHint is False everywhere. These dicts are shared
-# between decorators; FastMCP parses each into its own ToolAnnotations model.
-
-# GET-only tools: no side effects, safe to call repeatedly.
 _READ_ONLY = {
     "readOnlyHint": True,
     "destructiveHint": False,
@@ -45,8 +36,6 @@ _READ_ONLY = {
     "openWorldHint": False,
 }
 
-# PUT/DELETE tools: can overwrite or destroy existing data, but repeating the
-# same call once it has succeeded has no further effect.
 _IDEMPOTENT_WRITE = {
     "readOnlyHint": False,
     "destructiveHint": True,
@@ -54,7 +43,6 @@ _IDEMPOTENT_WRITE = {
     "openWorldHint": False,
 }
 
-# POST create tools: only add new data, but repeating the call creates duplicates.
 _ADDITIVE_WRITE = {
     "readOnlyHint": False,
     "destructiveHint": False,
@@ -88,7 +76,9 @@ def _day(value: Any) -> str:
             raise ValueError
         date.fromisoformat(v)
     except ValueError:
-        raise ValueError(f"day must be a date in YYYY-MM-DD format; got {value!r}") from None
+        raise ValueError(
+            f"day must be a date in YYYY-MM-DD format; got {value!r}"
+        ) from None
     return v
 
 
@@ -166,6 +156,7 @@ def _csv(values: list | None) -> str | None:
 # The API stores running pace as speed in metres per second. These helpers add
 # min/km strings next to the raw values so the caller doesn't have to convert.
 
+
 def _mps_to_pace(mps: float | None) -> str | None:
     """Convert metres/second to a 'm:ss' min/km string (None for missing/zero)."""
     return _secs_per_km_to_pace(1000 / mps) if mps and mps > 0 else None
@@ -183,18 +174,26 @@ def _pace_to_mps(pace: str) -> float:
     text = pace.strip().lower().removesuffix("/km").strip()
     m = re.fullmatch(r"(\d+):([0-5]?\d(?:\.\d+)?)", text)
     if not m:
-        raise ValueError(f"Pace must look like '4:55' (min/km, seconds 0-59), got {pace!r}")
+        raise ValueError(
+            f"Pace must look like '4:55' (min/km, seconds 0-59), got {pace!r}"
+        )
     total = int(m.group(1)) * 60 + float(m.group(2))
     # Sanity range for running paces; catches slips like '0:30' for '4:30'.
     if not 120 <= total <= 900:
         raise ValueError(
-            f"Pace {pace!r} is outside the plausible running range 2:00-15:00/km; "
-            "check the value"
+            f"Pace {pace!r} is outside the plausible running range 2:00-15:00/km; check the value"
         )
     return 1000 / total
 
 
-_SPEED_KEYS = ("average_speed", "min_speed", "max_speed", "gap", "pace", "threshold_pace")
+_SPEED_KEYS = (
+    "average_speed",
+    "min_speed",
+    "max_speed",
+    "gap",
+    "pace",
+    "threshold_pace",
+)
 
 
 def _add_paces(obj: Any, keys: tuple[str, ...] = _SPEED_KEYS) -> Any:
@@ -208,6 +207,7 @@ def _add_paces(obj: Any, keys: tuple[str, ...] = _SPEED_KEYS) -> Any:
 
 
 # ── Activities ────────────────────────────────────────────────────────────────
+
 
 @mcp.tool(annotations=_READ_ONLY)
 def list_activities(
@@ -255,7 +255,10 @@ def get_activity(activity_id: str, intervals: bool = False) -> Any:
         activity_id: The activity ID.
         intervals: If True, include interval/lap data.
     """
-    return _get(f"/api/v1/activity/{_path_id(activity_id, 'activity_id')}", params={"intervals": intervals})
+    return _get(
+        f"/api/v1/activity/{_path_id(activity_id, 'activity_id')}",
+        params={"intervals": intervals},
+    )
 
 
 # ── Activity analysis ─────────────────────────────────────────────────────────
@@ -286,7 +289,11 @@ def _bucket_value(
             if isinstance(v, (int, float)):
                 return _round(v, digits)
         return None
-    nums = [v for v in values[start:end] if isinstance(v, (int, float)) and not isinstance(v, bool)]
+    nums = [
+        v
+        for v in values[start:end]
+        if isinstance(v, (int, float)) and not isinstance(v, bool)
+    ]
     return _round(sum(nums) / len(nums), digits) if nums else None
 
 
@@ -339,7 +346,9 @@ def get_activity_streams(
     lo = max(0, start_index or 0)
     hi = min(n_total, end_index if end_index is not None else n_total)
     if lo >= hi:
-        raise ValueError(f"Empty range: start_index={lo}, end_index={hi}, samples={n_total}")
+        raise ValueError(
+            f"Empty range: start_index={lo}, end_index={hi}, samples={n_total}"
+        )
 
     # Choose bucket boundaries on the time stream so pauses don't distort buckets.
     step = max(1, int(resample_secs))
@@ -351,7 +360,11 @@ def get_activity_streams(
             last_bucket = None
             for i in range(lo, hi):
                 t = time_data[i]
-                b = int((t - t0) // step) if isinstance(t, (int, float)) else last_bucket
+                b = (
+                    int((t - t0) // step)
+                    if isinstance(t, (int, float))
+                    else last_bucket
+                )
                 # Always open a bucket at lo so leading null-time samples aren't dropped.
                 if i == lo or b != last_bucket:
                     starts.append(i)
@@ -361,7 +374,7 @@ def get_activity_streams(
         if len(starts) <= _MAX_STREAM_POINTS:
             break
         step *= 2
-    bounds = list(zip(starts, starts[1:] + [hi]))
+    bounds = list(zip(starts, starts[1:] + [hi], strict=True))
 
     result: dict[str, Any] = {
         "activity_id": activity_id,
@@ -381,7 +394,9 @@ def get_activity_streams(
             continue
         cumulative = t in _CUMULATIVE_STREAMS
         digits = _STREAM_DIGITS.get(t)
-        result[t] = [_bucket_value(s["data"], a, b, cumulative, digits) for a, b in bounds]
+        result[t] = [
+            _bucket_value(s["data"], a, b, cumulative, digits) for a, b in bounds
+        ]
         if s.get("data2"):
             result[f"{t}_2"] = [
                 _bucket_value(s["data2"], a, b, cumulative, digits) for a, b in bounds
@@ -461,21 +476,26 @@ def find_best_efforts(
         "endIndex": end_index,
         "minValue": min_value,
     }
-    data = _get(f"/api/v1/activity/{_path_id(activity_id, 'activity_id')}/best-efforts", params=params)
+    data = _get(
+        f"/api/v1/activity/{_path_id(activity_id, 'activity_id')}/best-efforts",
+        params=params,
+    )
     for e in (data or {}).get("efforts") or []:
         if stream in _SPEED_STREAMS and isinstance(e.get("average"), (int, float)):
             e["average_min_km"] = _mps_to_pace(e["average"])
     return data
 
 
-def _curve_paces(curve: dict, dists: list | None = None, secs_key: str = "values") -> None:
+def _curve_paces(
+    curve: dict, dists: list | None = None, secs_key: str = "values"
+) -> None:
     """Add a parallel 'pace_min_km' array to a pace curve (seconds to cover each distance)."""
     dists = curve.get("distance") if dists is None else dists
     secs = curve.get(secs_key)
     if isinstance(dists, list) and isinstance(secs, list) and len(dists) == len(secs):
         curve["pace_min_km"] = [
             _secs_per_km_to_pace(s / (d / 1000)) if d and s else None
-            for d, s in zip(dists, secs)
+            for d, s in zip(dists, secs, strict=True)
         ]
 
 
@@ -539,8 +559,14 @@ def get_athlete_pace_curves(
     default_fields = fields is None and not include_curves
     if default_fields:
         fields = [
-            "list.id", "list.label", "list.start_date_local", "list.end_date_local",
-            "list.days", "list.type", "list.distance", "list.paceModels",
+            "list.id",
+            "list.label",
+            "list.start_date_local",
+            "list.end_date_local",
+            "list.days",
+            "list.type",
+            "list.distance",
+            "list.paceModels",
         ]
     elif fields is not None and "list.paceModels" not in fields:
         # The CS summary is the point of this tool; keep it whatever else is trimmed.
@@ -561,17 +587,23 @@ def get_athlete_pace_curves(
         for m in curve.get("paceModels") or []:
             cs = m.get("criticalSpeed")
             idx = m.get("inputPointIndexes") or []
-            summary.append({
-                "curve": curve.get("id"),
-                "label": curve.get("label"),
-                "period": [curve.get("start_date_local"), curve.get("end_date_local")],
-                "model": m.get("type"),
-                "critical_speed_mps": cs,
-                "critical_speed_min_km": _mps_to_pace(cs),
-                "d_prime_m": m.get("dPrime"),
-                "r2": m.get("r2"),
-                "input_distances_m": [dists[i] for i in idx if i < len(dists)] or None,
-            })
+            summary.append(
+                {
+                    "curve": curve.get("id"),
+                    "label": curve.get("label"),
+                    "period": [
+                        curve.get("start_date_local"),
+                        curve.get("end_date_local"),
+                    ],
+                    "model": m.get("type"),
+                    "critical_speed_mps": cs,
+                    "critical_speed_min_km": _mps_to_pace(cs),
+                    "d_prime_m": m.get("dPrime"),
+                    "r2": m.get("r2"),
+                    "input_distances_m": [dists[i] for i in idx if i < len(dists)]
+                    or None,
+                }
+            )
         if include_curves:
             _curve_paces(curve)
         elif default_fields:
@@ -618,7 +650,9 @@ def get_activity_pace_curves_range(
         "type": type,
         "gap": True if gap else None,
     }
-    data = _get(f"/api/v1/athlete/{_aid(athlete_id)}/activity-pace-curves", params=params)
+    data = _get(
+        f"/api/v1/athlete/{_aid(athlete_id)}/activity-pace-curves", params=params
+    )
     dists = data.get("distances") or []
     for curve in data.get("curves") or []:
         _curve_paces(curve, dists, secs_key="secs")
@@ -626,14 +660,38 @@ def get_activity_pace_curves_range(
 
 
 _ACTIVITY_SUMMARY_FIELDS = (
-    "id", "start_date_local", "type", "name", "distance", "moving_time",
-    "average_heartrate", "max_heartrate", "average_speed", "pace", "gap",
-    "decoupling", "icu_training_load", "interval_summary",
+    "id",
+    "start_date_local",
+    "type",
+    "name",
+    "distance",
+    "moving_time",
+    "average_heartrate",
+    "max_heartrate",
+    "average_speed",
+    "pace",
+    "gap",
+    "decoupling",
+    "icu_training_load",
+    "interval_summary",
 )
 _INTERVAL_FIELDS = (
-    "id", "type", "label", "start_index", "end_index", "elapsed_time",
-    "moving_time", "distance", "average_speed", "gap", "average_heartrate",
-    "max_heartrate", "decoupling", "intensity", "zone", "average_cadence",
+    "id",
+    "type",
+    "label",
+    "start_index",
+    "end_index",
+    "elapsed_time",
+    "moving_time",
+    "distance",
+    "average_speed",
+    "gap",
+    "average_heartrate",
+    "max_heartrate",
+    "decoupling",
+    "intensity",
+    "zone",
+    "average_cadence",
     "total_elevation_gain",
 )
 
@@ -712,40 +770,56 @@ def search_intervals(
 
         def fetch(act_id: str) -> list | str:
             """Return the intervals, or an error string so one failure doesn't sink the rest."""
-            attempts = 3
-            for attempt in range(attempts):
-                last = attempt == attempts - 1
+            for attempt in range(2):
                 try:
                     data = _get(
-                        f"/api/v1/activity/{act_id}/intervals", params={"fields": ivl_fields}
+                        f"/api/v1/activity/{act_id}/intervals",
+                        params={"fields": ivl_fields},
                     )
                     return (data or {}).get("icu_intervals") or []
                 except httpx.HTTPStatusError as e:
                     code = e.response.status_code
-                    if last or not (code == 429 or code >= 500):
+                    if not (code == 429 or code >= 500):
                         return f"{code}: {e.response.text[:200]}"
                     # Rate limiting and transient server errors are retried.
-                    time.sleep(_retry_after(e.response, attempt) if code == 429 else 1 + attempt)
-                except httpx.HTTPError as e:  # timeouts, dropped connections
-                    if last:
-                        return f"{e.__class__.__name__}: {e}"
+                    time.sleep(
+                        _retry_after(e.response, attempt)
+                        if code == 429
+                        else 1 + attempt
+                    )
+                except httpx.HTTPError:  # timeouts, dropped connections
                     time.sleep(1 + attempt)
+            # Final attempt: always returns, never retries.
+            try:
+                data = _get(
+                    f"/api/v1/activity/{act_id}/intervals",
+                    params={"fields": ivl_fields},
+                )
+                return (data or {}).get("icu_intervals") or []
+            except httpx.HTTPStatusError as e:
+                return f"{e.response.status_code}: {e.response.text[:200]}"
+            except httpx.HTTPError as e:
+                return f"{e.__class__.__name__}: {e}"
 
         with ThreadPoolExecutor(max_workers=4) as pool:
             all_ivs = list(pool.map(fetch, [a["id"] for a in activities]))
-        for a, ivs in zip(activities, all_ivs):
+        for a, ivs in zip(activities, all_ivs, strict=True):
             if isinstance(ivs, str):
                 a["intervals_error"] = ivs
                 continue
             a["work_intervals"] = [
-                _add_paces(_pick(iv, _INTERVAL_FIELDS)) for iv in ivs if iv.get("type") == "WORK"
+                _add_paces(_pick(iv, _INTERVAL_FIELDS))
+                for iv in ivs
+                if iv.get("type") == "WORK"
             ]
 
-    result: dict[str, Any] = {"type": type, "count": len(activities), "activities": activities}
+    result: dict[str, Any] = {
+        "type": type,
+        "count": len(activities),
+        "activities": activities,
+    }
     if not activities and type in ("PACE", "AUTO"):
-        result["note"] = (
-            f"No matches with type={type}; try type='HR'."
-        )
+        result["note"] = f"No matches with type={type}; try type='HR'."
     return result
 
 
@@ -767,11 +841,12 @@ def get_sft_analysis(activity_id: str) -> Any:
         activity_id: The activity ID.
     """
     try:
-        data = _get(f"/api/v1/activity/{_path_id(activity_id, 'activity_id')}/sft-analysis")
+        data = _get(
+            f"/api/v1/activity/{_path_id(activity_id, 'activity_id')}/sft-analysis"
+        )
     except httpx.HTTPStatusError as e:
         raise RuntimeError(
-            f"SFT analysis failed for {activity_id} ({e.response.status_code}): "
-            f"{e.response.text[:300]}"
+            f"SFT analysis failed for {activity_id} ({e.response.status_code}): {e.response.text[:300]}"
         ) from e
     no_test = any(
         "no test" in (r.get("text") or "").lower() for r in data.get("reasons") or []
@@ -799,6 +874,7 @@ def update_activity(activity_id: str, fields: dict) -> Any:
 
 
 # ── Wellness ──────────────────────────────────────────────────────────────────
+
 
 @mcp.tool(annotations=_READ_ONLY)
 def list_wellness(
@@ -891,6 +967,7 @@ def update_wellness_bulk(records: list[dict], athlete_id: str = ATHLETE_ID) -> d
 
 # ── Events (Calendar) ─────────────────────────────────────────────────────────
 
+
 def _add_target_paces(obj: Any) -> None:
     """Walk a resolved workout and add min/km next to m/s pace targets (in place).
 
@@ -964,7 +1041,9 @@ def get_event(event_id: str, athlete_id: str = ATHLETE_ID) -> Any:
         event_id: The event ID.
         athlete_id: Athlete ID (defaults to configured athlete).
     """
-    return _get(f"/api/v1/athlete/{_aid(athlete_id)}/events/{_path_id(event_id, 'event_id')}")
+    return _get(
+        f"/api/v1/athlete/{_aid(athlete_id)}/events/{_path_id(event_id, 'event_id')}"
+    )
 
 
 @mcp.tool(annotations=_ADDITIVE_WRITE)
@@ -1002,7 +1081,10 @@ def update_event(event_id: str, fields: dict, athlete_id: str = ATHLETE_ID) -> A
         fields: Dict of fields to update.
         athlete_id: Athlete ID (defaults to configured athlete).
     """
-    return _put(f"/api/v1/athlete/{_aid(athlete_id)}/events/{_path_id(event_id, 'event_id')}", json=fields)
+    return _put(
+        f"/api/v1/athlete/{_aid(athlete_id)}/events/{_path_id(event_id, 'event_id')}",
+        json=fields,
+    )
 
 
 @mcp.tool(annotations=_IDEMPOTENT_WRITE)
@@ -1013,7 +1095,9 @@ def delete_event(event_id: str, athlete_id: str = ATHLETE_ID) -> dict:
         event_id: The event ID.
         athlete_id: Athlete ID (defaults to configured athlete).
     """
-    return _delete(f"/api/v1/athlete/{_aid(athlete_id)}/events/{_path_id(event_id, 'event_id')}")
+    return _delete(
+        f"/api/v1/athlete/{_aid(athlete_id)}/events/{_path_id(event_id, 'event_id')}"
+    )
 
 
 @mcp.tool(annotations=_IDEMPOTENT_WRITE)
@@ -1076,6 +1160,7 @@ def bulk_create_events(
 
 # ── Workouts ──────────────────────────────────────────────────────────────────
 
+
 @mcp.tool(annotations=_READ_ONLY)
 def list_workouts(athlete_id: str = ATHLETE_ID) -> Any:
     """List all saved workouts for an athlete.
@@ -1094,7 +1179,9 @@ def get_workout(workout_id: str, athlete_id: str = ATHLETE_ID) -> Any:
         workout_id: The workout ID.
         athlete_id: Athlete ID (defaults to configured athlete).
     """
-    return _get(f"/api/v1/athlete/{_aid(athlete_id)}/workouts/{_path_id(workout_id, 'workout_id')}")
+    return _get(
+        f"/api/v1/athlete/{_aid(athlete_id)}/workouts/{_path_id(workout_id, 'workout_id')}"
+    )
 
 
 @mcp.tool(annotations=_ADDITIVE_WRITE)
@@ -1109,9 +1196,7 @@ def create_workout(workout: dict, athlete_id: str = ATHLETE_ID) -> Any:
 
 
 @mcp.tool(annotations=_IDEMPOTENT_WRITE)
-def update_workout(
-    workout_id: str, fields: dict, athlete_id: str = ATHLETE_ID
-) -> Any:
+def update_workout(workout_id: str, fields: dict, athlete_id: str = ATHLETE_ID) -> Any:
     """Update an existing saved workout.
 
     Args:
@@ -1119,7 +1204,10 @@ def update_workout(
         fields: Dict of fields to update.
         athlete_id: Athlete ID (defaults to configured athlete).
     """
-    return _put(f"/api/v1/athlete/{_aid(athlete_id)}/workouts/{_path_id(workout_id, 'workout_id')}", json=fields)
+    return _put(
+        f"/api/v1/athlete/{_aid(athlete_id)}/workouts/{_path_id(workout_id, 'workout_id')}",
+        json=fields,
+    )
 
 
 @mcp.tool(annotations=_IDEMPOTENT_WRITE)
@@ -1130,10 +1218,13 @@ def delete_workout(workout_id: str, athlete_id: str = ATHLETE_ID) -> dict:
         workout_id: The workout ID.
         athlete_id: Athlete ID (defaults to configured athlete).
     """
-    return _delete(f"/api/v1/athlete/{_aid(athlete_id)}/workouts/{_path_id(workout_id, 'workout_id')}")
+    return _delete(
+        f"/api/v1/athlete/{_aid(athlete_id)}/workouts/{_path_id(workout_id, 'workout_id')}"
+    )
 
 
 # ── Folders ───────────────────────────────────────────────────────────────────
+
 
 @mcp.tool(annotations=_READ_ONLY)
 def list_folders(athlete_id: str = ATHLETE_ID) -> Any:
@@ -1165,7 +1256,10 @@ def update_folder(folder_id: str, fields: dict, athlete_id: str = ATHLETE_ID) ->
         fields: Dict of fields to update.
         athlete_id: Athlete ID (defaults to configured athlete).
     """
-    return _put(f"/api/v1/athlete/{_aid(athlete_id)}/folders/{_path_id(folder_id, 'folder_id')}", json=fields)
+    return _put(
+        f"/api/v1/athlete/{_aid(athlete_id)}/folders/{_path_id(folder_id, 'folder_id')}",
+        json=fields,
+    )
 
 
 @mcp.tool(annotations=_IDEMPOTENT_WRITE)
@@ -1176,10 +1270,13 @@ def delete_folder(folder_id: str, athlete_id: str = ATHLETE_ID) -> dict:
         folder_id: The folder ID.
         athlete_id: Athlete ID (defaults to configured athlete).
     """
-    return _delete(f"/api/v1/athlete/{_aid(athlete_id)}/folders/{_path_id(folder_id, 'folder_id')}")
+    return _delete(
+        f"/api/v1/athlete/{_aid(athlete_id)}/folders/{_path_id(folder_id, 'folder_id')}"
+    )
 
 
 # ── Athlete ───────────────────────────────────────────────────────────────────
+
 
 @mcp.tool(annotations=_READ_ONLY)
 def get_athlete_summary(
@@ -1215,15 +1312,41 @@ def get_athlete(athlete_id: str = ATHLETE_ID) -> Any:
 # ── Sport settings ────────────────────────────────────────────────────────────
 
 _SPORT_SUMMARY_FIELDS = (
-    "id", "types", "lthr", "max_hr", "hr_zones", "hr_zone_names", "hr_load_type",
-    "threshold_pace", "pace_units", "pace_zones", "pace_zone_names", "gap_model",
-    "use_gap_zone_times", "warmup_time", "cooldown_time", "best_effort_distances",
-    "sft_type", "sft_duration", "sft_max_start_secs", "sft_threshold_pace", "sft_ftp",
-    "sft_target_percent", "sft_tolerance_percent", "sft_max_cv_percent", "updated",
+    "id",
+    "types",
+    "lthr",
+    "max_hr",
+    "hr_zones",
+    "hr_zone_names",
+    "hr_load_type",
+    "threshold_pace",
+    "pace_units",
+    "pace_zones",
+    "pace_zone_names",
+    "gap_model",
+    "use_gap_zone_times",
+    "warmup_time",
+    "cooldown_time",
+    "best_effort_distances",
+    "sft_type",
+    "sft_duration",
+    "sft_max_start_secs",
+    "sft_threshold_pace",
+    "sft_ftp",
+    "sft_target_percent",
+    "sft_tolerance_percent",
+    "sft_max_cv_percent",
+    "updated",
 )
 _SFT_FIELDS = (
-    "sft_type", "sft_duration", "sft_max_start_secs", "sft_threshold_pace", "sft_ftp",
-    "sft_target_percent", "sft_tolerance_percent", "sft_max_cv_percent",
+    "sft_type",
+    "sft_duration",
+    "sft_max_start_secs",
+    "sft_threshold_pace",
+    "sft_ftp",
+    "sft_target_percent",
+    "sft_tolerance_percent",
+    "sft_max_cv_percent",
 )
 
 
@@ -1253,13 +1376,15 @@ def _describe_sport_settings(s: dict) -> dict:
         for i, pct in enumerate(zones):
             open_ended = not isinstance(pct, (int, float)) or pct >= 999
             upper = None if open_ended else tp * pct / 100
-            out.append({
-                "zone": f"Z{i + 1}",
-                "name": names[i] if i < len(names) else None,
-                "max_pct": None if open_ended else pct,
-                "slowest_min_km": _mps_to_pace(lower) if lower else None,
-                "fastest_min_km": _mps_to_pace(upper) if upper else None,
-            })
+            out.append(
+                {
+                    "zone": f"Z{i + 1}",
+                    "name": names[i] if i < len(names) else None,
+                    "max_pct": None if open_ended else pct,
+                    "slowest_min_km": _mps_to_pace(lower) if lower else None,
+                    "fastest_min_km": _mps_to_pace(upper) if upper else None,
+                }
+            )
             lower = upper
         s["pace_zones_min_km"] = out
     return s
@@ -1294,14 +1419,16 @@ def _same(a: Any, b: Any) -> bool:
     if isinstance(a, (int, float)) and isinstance(b, (int, float)):
         return abs(a - b) < 1e-6
     if isinstance(a, list) and isinstance(b, list):
-        return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))
+        return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b, strict=False))
     return a == b
 
 
 def _sport_settings_path(athlete_id: str, sport: str) -> str:
     """Build the sport-settings URL, accepting only an activity type or numeric ID."""
     if not re.fullmatch(r"[A-Za-z]+|\d+", sport):
-        raise ValueError(f"sport must be an activity type like 'Run' or a numeric ID; got {sport!r}")
+        raise ValueError(
+            f"sport must be an activity type like 'Run' or a numeric ID; got {sport!r}"
+        )
     return f"/api/v1/athlete/{_aid(athlete_id)}/sport-settings/{sport}"
 
 
@@ -1311,8 +1438,10 @@ def _check_zones(name: str, zones: list | None) -> None:
         return
     if not zones or any(not isinstance(z, (int, float)) for z in zones):
         raise ValueError(f"{name} must be a non-empty list of numbers")
-    if any(b <= a for a, b in zip(zones, zones[1:])):
-        raise ValueError(f"{name} must be strictly increasing upper bounds; got {zones}")
+    if any(b <= a for a, b in zip(zones, zones[1:], strict=False)):
+        raise ValueError(
+            f"{name} must be strictly increasing upper bounds; got {zones}"
+        )
     if name == "pace_zones" and zones[-1] < 999:
         raise ValueError("pace_zones must end with 999 (open-ended top zone)")
 
@@ -1455,7 +1584,8 @@ def update_sport_settings(
         report[k] = {"before": before, "after": after}
     if recalc_hr_zones:
         report["hr_zones (recalculated)"] = {
-            "before": current.get("hr_zones"), "after": updated.get("hr_zones")
+            "before": current.get("hr_zones"),
+            "after": updated.get("hr_zones"),
         }
     result: dict[str, Any] = {
         "status": "updated",
@@ -1474,7 +1604,6 @@ def update_sport_settings(
             "(last value = max HR) or call again with recalc_hr_zones=True."
         )
     return result
-
 
 
 def main():
