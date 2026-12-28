@@ -1,6 +1,6 @@
-# CLAUDE.md
+# AGENTS.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to AI coding agents when working with code in this repository.
 
 ## Commands
 
@@ -25,6 +25,7 @@ Everything lives in `server.py`. It creates a single `FastMCP` instance (`mcp`) 
 **Pace units:** the API stores running pace as speed in m/s (`threshold_pace`, `average_speed`, `gap`, streams `velocity_smooth`/`ga_velocity`). Tools add `*_min_km` strings alongside via `_mps_to_pace` / `_add_paces`; `_pace_to_mps` parses "4:55" input. `pace_zones` are % of threshold speed.
 
 **Tools by resource:**
+
 - Activities — `list_activities`, `get_activity`, `update_activity`
 - Activity analysis — `get_activity_streams` (server-side downsampling), `get_interval_stats`, `find_best_efforts`, `get_activity_pace_curve`, `get_athlete_pace_curves` (CS model), `get_activity_pace_curves_range`, `search_intervals`, `get_sft_analysis`
 - Wellness — `list_wellness`, `get_wellness`, `update_wellness`, `update_wellness_bulk`
@@ -35,6 +36,7 @@ Everything lives in `server.py`. It creates a single `FastMCP` instance (`mcp`) 
 - Sport settings — `get_sport_settings`, `update_sport_settings` (allow-listed fields only; reads first and sends only changed values, except with `recalc_hr_zones=True`, where the given values are resent even if unchanged so the recalculation happens)
 
 **API quirks found by testing (spec ≠ reality):**
+
 - `i0` → 403; use `0`.
 - Unknown stream types → 422 (`gap` is invalid; grade-adjusted speed is `ga_velocity`).
 - `pace-curves` only returns the CS `paceModels` when `type` is set; `pmType` alone doesn't matter.
@@ -47,7 +49,7 @@ Everything lives in `server.py`. It creates a single `FastMCP` instance (`mcp`) 
 ## Environment variables
 
 | Variable | Default | Description |
-|---|---|---|
+| --- | --- | --- |
 | `INTERVALS_ICU_API_KEY` | — | API key from Intervals.icu Settings |
 | `INTERVALS_ICU_ATHLETE_ID` | `i0` | Athlete ID; `i0` means the authenticated user |
 
@@ -60,3 +62,7 @@ The full Intervals.icu OpenAPI spec is available locally at `references/interval
 ## Dependency policy
 
 `[tool.uv] exclude-newer = "7 days"` — packages newer than 7 days are not used. When updating dependencies, be aware that very recently published packages will be excluded.
+
+## Commit messages
+
+Write commit messages as a single one-sentence summary of the change.
