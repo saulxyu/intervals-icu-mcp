@@ -9,7 +9,7 @@ import httpx
 from dotenv import load_dotenv
 from fastmcp import FastMCP
 
-import icu_client as icu
+import client as icu
 
 load_dotenv()
 

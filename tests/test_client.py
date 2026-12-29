@@ -6,7 +6,7 @@ import httpx
 import pytest
 from conftest import use_mock_transport
 
-import icu_client
+import client
 
 
 def test_singleton_identity_and_construction_settings(monkeypatch):
@@ -17,9 +17,9 @@ def test_singleton_identity_and_construction_settings(monkeypatch):
         captured.update(kwargs)
         return real_cls(*args, **kwargs)
 
-    monkeypatch.setattr(icu_client.httpx, "Client", spy)
-    c1 = icu_client._get_client()
-    c2 = icu_client._get_client()
+    monkeypatch.setattr(client.httpx, "Client", spy)
+    c1 = client._get_client()
+    c2 = client._get_client()
     try:
         assert c1 is c2
         assert captured["base_url"] == "https://intervals.icu"
@@ -31,9 +31,9 @@ def test_singleton_identity_and_construction_settings(monkeypatch):
 
 
 def test_missing_api_key_raises(monkeypatch):
-    monkeypatch.setattr(icu_client, "API_KEY", "")
+    monkeypatch.setattr(client, "API_KEY", "")
     with pytest.raises(RuntimeError, match="INTERVALS_ICU_API_KEY"):
-        icu_client._get_client()
+        client._get_client()
 
 
 def test_concurrent_first_use_creates_exactly_one_client(monkeypatch):
@@ -45,8 +45,8 @@ def test_concurrent_first_use_creates_exactly_one_client(monkeypatch):
         created.append(client)
         return client
 
-    monkeypatch.setattr(icu_client.httpx, "Client", spy)
-    threads = [threading.Thread(target=icu_client._get_client) for _ in range(8)]
+    monkeypatch.setattr(client.httpx, "Client", spy)
+    threads = [threading.Thread(target=client._get_client) for _ in range(8)]
     for t in threads:
         t.start()
     for t in threads:
@@ -64,7 +64,7 @@ def test_auth_header_and_param_cleaning(monkeypatch):
         return httpx.Response(200, json={"ok": True})
 
     use_mock_transport(monkeypatch, handler)
-    result = icu_client.get("/api/v1/x", params={"a": None, "b": "", "c": 0, "e": "x"})
+    result = client.get("/api/v1/x", params={"a": None, "b": "", "c": 0, "e": "x"})
     assert result == {"ok": True}
     expected = base64.b64encode(b"API_KEY:test-key").decode()
     assert seen["auth"] == f"Basic {expected}"
@@ -80,7 +80,7 @@ def test_http_errors_propagate(monkeypatch):
 
     use_mock_transport(monkeypatch, handler)
     with pytest.raises(httpx.HTTPStatusError) as exc_info:
-        icu_client.get("/api/v1/x")
+        client.get("/api/v1/x")
     assert exc_info.value.response.status_code == 404
 
 
@@ -89,9 +89,9 @@ def test_empty_bodies_become_status_dicts(monkeypatch):
         return httpx.Response(200, content=b"")
 
     use_mock_transport(monkeypatch, handler)
-    assert icu_client.put("/api/v1/x", json={"a": 1}) == {"status": "ok", "code": 200}
-    assert icu_client.post("/api/v1/x", json={"a": 1}) == {"status": "ok", "code": 200}
-    assert icu_client.delete("/api/v1/x") == {"status": "deleted", "code": 200}
+    assert client.put("/api/v1/x", json={"a": 1}) == {"status": "ok", "code": 200}
+    assert client.post("/api/v1/x", json={"a": 1}) == {"status": "ok", "code": 200}
+    assert client.delete("/api/v1/x") == {"status": "deleted", "code": 200}
 
 
 def test_request_body_sent_and_client_reused(monkeypatch):
@@ -102,10 +102,10 @@ def test_request_body_sent_and_client_reused(monkeypatch):
         return httpx.Response(200, json={"ok": True})
 
     use_mock_transport(monkeypatch, handler)
-    client = icu_client._get_client()
-    icu_client.post("/api/v1/x", json={"a": 1})
+    c = client._get_client()
+    client.post("/api/v1/x", json={"a": 1})
     assert json.loads(seen[0].content) == {"a": 1}
-    assert icu_client.get("/api/v1/x") == {"ok": True}
+    assert client.get("/api/v1/x") == {"ok": True}
     # a closed client would raise on this call
-    assert icu_client._get_client() is client
-    assert icu_client.get("/api/v1/x") == {"ok": True}
+    assert client._get_client() is c
+    assert client.get("/api/v1/x") == {"ok": True}

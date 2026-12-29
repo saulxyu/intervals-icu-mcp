@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-import icu_client
+import client
 import server
 
 
@@ -262,8 +262,8 @@ def test_pace_view():
 
 
 def test_clean_drops_none_and_empty_string_only():
-    assert icu_client._clean(None) is None
-    assert icu_client._clean({"a": None, "b": "", "c": 0, "d": False, "e": "x"}) == {
+    assert client._clean(None) is None
+    assert client._clean({"a": None, "b": "", "c": 0, "d": False, "e": "x"}) == {
         "c": 0,
         "d": False,
         "e": "x",
@@ -271,8 +271,8 @@ def test_clean_drops_none_and_empty_string_only():
 
 
 def test_json_or_status_handles_empty_bodies():
-    assert icu_client._json_or_status(httpx.Response(200, content=b"")) == {
+    assert client._json_or_status(httpx.Response(200, content=b"")) == {
         "status": "ok",
         "code": 200,
     }
-    assert icu_client._json_or_status(httpx.Response(200, json={"a": 1})) == {"a": 1}
+    assert client._json_or_status(httpx.Response(200, json={"a": 1})) == {"a": 1}

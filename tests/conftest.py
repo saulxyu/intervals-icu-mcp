@@ -1,19 +1,19 @@
 import httpx
 import pytest
 
-import icu_client
+import client
 import server
 
 
 @pytest.fixture(autouse=True)
 def reset_client(monkeypatch):
-    monkeypatch.setattr(icu_client, "_client", None)
-    monkeypatch.setattr(icu_client, "API_KEY", "test-key")
+    monkeypatch.setattr(client, "_client", None)
+    monkeypatch.setattr(client, "API_KEY", "test-key")
 
 
 @pytest.fixture
 def fake_icu(monkeypatch):
-    """Recording fakes for icu_client.get/post/put/delete.
+    """Recording fakes for client.get/post/put/delete.
 
     Returns (calls, state); state[method][path] is a canned response, an
     Exception to raise, or a callable(path, kwargs). "*" is a fallback key.
@@ -34,7 +34,7 @@ def fake_icu(monkeypatch):
         return fake
 
     for method in state:
-        monkeypatch.setattr(icu_client, method, make(method))
+        monkeypatch.setattr(client, method, make(method))
     return calls, state
 
 
@@ -52,4 +52,4 @@ def use_mock_transport(monkeypatch, handler):
         kwargs["transport"] = httpx.MockTransport(handler)
         return real_cls(*args, **kwargs)
 
-    monkeypatch.setattr(icu_client.httpx, "Client", spy)
+    monkeypatch.setattr(client.httpx, "Client", spy)
