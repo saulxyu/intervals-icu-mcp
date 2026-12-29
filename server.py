@@ -1,5 +1,3 @@
-"""Intervals.icu MCP server — wraps the Intervals.icu REST API."""
-
 import os
 import re
 import time
@@ -11,10 +9,10 @@ import httpx
 from dotenv import load_dotenv
 from fastmcp import FastMCP
 
+import icu_client as icu
+
 load_dotenv()
 
-BASE_URL = "https://intervals.icu"
-API_KEY = os.getenv("INTERVALS_ICU_API_KEY", "")
 ATHLETE_ID = os.getenv("INTERVALS_ICU_ATHLETE_ID", "i0")
 
 mcp = FastMCP(
@@ -90,59 +88,6 @@ def _aid(athlete_id: str) -> str:
     """
     aid = "0" if athlete_id.strip().lower() == "i0" else athlete_id.strip()
     return _path_id(aid, "athlete_id")
-
-
-def _client() -> httpx.Client:
-    if not API_KEY:
-        raise RuntimeError("INTERVALS_ICU_API_KEY is not set")
-    return httpx.Client(
-        base_url=BASE_URL,
-        auth=("API_KEY", API_KEY),
-        headers={"Accept": "application/json"},
-        timeout=30,
-    )
-
-
-def _clean(params: dict | None) -> dict | None:
-    """Drop None/"" values so optional filters are never sent as empty query params."""
-    if params is None:
-        return None
-    return {k: v for k, v in params.items() if v is not None and v != ""}
-
-
-def _json_or_status(r: httpx.Response) -> Any:
-    """Return the JSON body, or a status dict when the API answers with an empty body."""
-    if not r.content:
-        return {"status": "ok", "code": r.status_code}
-    return r.json()
-
-
-def _get(path: str, params: dict | None = None) -> Any:
-    with _client() as c:
-        r = c.get(path, params=_clean(params))
-        r.raise_for_status()
-        return r.json()
-
-
-def _post(path: str, json: Any = None, data: Any = None, files: Any = None) -> Any:
-    with _client() as c:
-        r = c.post(path, json=json, data=data, files=files)
-        r.raise_for_status()
-        return _json_or_status(r)
-
-
-def _put(path: str, json: Any, params: dict | None = None) -> Any:
-    with _client() as c:
-        r = c.put(path, json=json, params=_clean(params))
-        r.raise_for_status()
-        return _json_or_status(r)
-
-
-def _delete(path: str) -> dict:
-    with _client() as c:
-        r = c.delete(path)
-        r.raise_for_status()
-        return {"status": "deleted", "code": r.status_code}
 
 
 def _csv(values: list | None) -> str | None:
@@ -239,7 +184,7 @@ def list_activities(
         "limit": limit,
         "route_id": route_id,
     }
-    return _get(f"/api/v1/athlete/{_aid(athlete_id)}/activities", params=params)
+    return icu.get(f"/api/v1/athlete/{_aid(athlete_id)}/activities", params=params)
 
 
 @mcp.tool(annotations=_READ_ONLY)
@@ -255,7 +200,7 @@ def get_activity(activity_id: str, intervals: bool = False) -> Any:
         activity_id: The activity ID.
         intervals: If True, include interval/lap data.
     """
-    return _get(
+    return icu.get(
         f"/api/v1/activity/{_path_id(activity_id, 'activity_id')}",
         params={"intervals": intervals},
     )
@@ -335,7 +280,7 @@ def get_activity_streams(
         raise ValueError("types is required, e.g. ['heartrate', 'velocity_smooth']")
     wanted = list(dict.fromkeys(types))
     request_types = wanted if "time" in wanted else [*wanted, "time"]
-    raw = _get(
+    raw = icu.get(
         f"/api/v1/activity/{_path_id(activity_id, 'activity_id')}/streams",
         params={"types": _csv(request_types)},
     )
@@ -426,7 +371,7 @@ def get_interval_stats(activity_id: str, start_index: int, end_index: int) -> An
         start_index: First sample index (inclusive).
         end_index: Last sample index (exclusive).
     """
-    data = _get(
+    data = icu.get(
         f"/api/v1/activity/{_path_id(activity_id, 'activity_id')}/interval-stats",
         params={"start_index": start_index, "end_index": end_index},
     )
@@ -476,7 +421,7 @@ def find_best_efforts(
         "endIndex": end_index,
         "minValue": min_value,
     }
-    data = _get(
+    data = icu.get(
         f"/api/v1/activity/{_path_id(activity_id, 'activity_id')}/best-efforts",
         params=params,
     )
@@ -512,7 +457,7 @@ def get_activity_pace_curve(activity_id: str, gap: bool = False) -> Any:
         activity_id: The activity ID.
         gap: Use grade-adjusted pace instead of actual pace.
     """
-    data = _get(
+    data = icu.get(
         f"/api/v1/activity/{_path_id(activity_id, 'activity_id')}/pace-curve",
         params={"gap": True if gap else None},
     )
@@ -579,7 +524,7 @@ def get_athlete_pace_curves(
         "fields": _csv(fields),
         "newest": newest,
     }
-    data = _get(f"/api/v1/athlete/{_aid(athlete_id)}/pace-curves", params=params)
+    data = icu.get(f"/api/v1/athlete/{_aid(athlete_id)}/pace-curves", params=params)
 
     summary = []
     for curve in data.get("list") or []:
@@ -650,7 +595,7 @@ def get_activity_pace_curves_range(
         "type": type,
         "gap": True if gap else None,
     }
-    data = _get(
+    data = icu.get(
         f"/api/v1/athlete/{_aid(athlete_id)}/activity-pace-curves", params=params
     )
     dists = data.get("distances") or []
@@ -760,7 +705,7 @@ def search_intervals(
         "maxReps": max_reps,
         "limit": limit,
     }
-    found = _get(f"/api/v1/athlete/{aid}/activities/interval-search", params=params)
+    found = icu.get(f"/api/v1/athlete/{aid}/activities/interval-search", params=params)
     activities = [_add_paces(_pick(a, _ACTIVITY_SUMMARY_FIELDS)) for a in found]
 
     if include_intervals and activities:
@@ -772,7 +717,7 @@ def search_intervals(
             """Return the intervals, or an error string so one failure doesn't sink the rest."""
             for attempt in range(2):
                 try:
-                    data = _get(
+                    data = icu.get(
                         f"/api/v1/activity/{act_id}/intervals",
                         params={"fields": ivl_fields},
                     )
@@ -791,7 +736,7 @@ def search_intervals(
                     time.sleep(1 + attempt)
             # Final attempt: always returns, never retries.
             try:
-                data = _get(
+                data = icu.get(
                     f"/api/v1/activity/{act_id}/intervals",
                     params={"fields": ivl_fields},
                 )
@@ -841,7 +786,7 @@ def get_sft_analysis(activity_id: str) -> Any:
         activity_id: The activity ID.
     """
     try:
-        data = _get(
+        data = icu.get(
             f"/api/v1/activity/{_path_id(activity_id, 'activity_id')}/sft-analysis"
         )
     except httpx.HTTPStatusError as e:
@@ -870,7 +815,9 @@ def update_activity(activity_id: str, fields: dict) -> Any:
         activity_id: The activity ID.
         fields: Dict of fields to update, e.g. {"name": "Morning run", "icu_ftp": 250}.
     """
-    return _put(f"/api/v1/activity/{_path_id(activity_id, 'activity_id')}", json=fields)
+    return icu.put(
+        f"/api/v1/activity/{_path_id(activity_id, 'activity_id')}", json=fields
+    )
 
 
 # ── Wellness ──────────────────────────────────────────────────────────────────
@@ -895,7 +842,7 @@ def list_wellness(
     params: dict = {"oldest": oldest, "newest": newest}
     if cols:
         params["cols"] = cols
-    return _get(f"/api/v1/athlete/{_aid(athlete_id)}/wellness", params=params)
+    return icu.get(f"/api/v1/athlete/{_aid(athlete_id)}/wellness", params=params)
 
 
 @mcp.tool(annotations=_READ_ONLY)
@@ -906,7 +853,7 @@ def get_wellness(day: str, athlete_id: str = ATHLETE_ID) -> Any:
         day: Date in YYYY-MM-DD format.
         athlete_id: Athlete ID (defaults to configured athlete).
     """
-    return _get(f"/api/v1/athlete/{_aid(athlete_id)}/wellness/{_day(day)}")
+    return icu.get(f"/api/v1/athlete/{_aid(athlete_id)}/wellness/{_day(day)}")
 
 
 @mcp.tool(annotations=_IDEMPOTENT_WRITE)
@@ -922,7 +869,9 @@ def update_wellness(day: str, fields: dict, athlete_id: str = ATHLETE_ID) -> Any
         fields: Dict of wellness fields to set.
         athlete_id: Athlete ID (defaults to configured athlete).
     """
-    return _put(f"/api/v1/athlete/{_aid(athlete_id)}/wellness/{_day(day)}", json=fields)
+    return icu.put(
+        f"/api/v1/athlete/{_aid(athlete_id)}/wellness/{_day(day)}", json=fields
+    )
 
 
 @mcp.tool(annotations=_IDEMPOTENT_WRITE)
@@ -953,7 +902,7 @@ def update_wellness_bulk(records: list[dict], athlete_id: str = ATHLETE_ID) -> d
             raise ValueError(
                 f"Each record needs id = date (YYYY-MM-DD); got {rec.get('id')!r}"
             ) from None
-    _put(f"/api/v1/athlete/{_aid(athlete_id)}/wellness-bulk", json=records)
+    icu.put(f"/api/v1/athlete/{_aid(athlete_id)}/wellness-bulk", json=records)
     result: dict[str, Any] = {"status": "updated", "days": [r["id"] for r in records]}
     ignored = {r["id"]: [k for k, v in r.items() if v is None] for r in records}
     ignored = {d: ks for d, ks in ignored.items() if ks}
@@ -1027,7 +976,7 @@ def list_events(
         "fields": _csv(fields),
         "limit": limit,
     }
-    data = _get(f"/api/v1/athlete/{_aid(athlete_id)}/events", params=params)
+    data = icu.get(f"/api/v1/athlete/{_aid(athlete_id)}/events", params=params)
     if resolve:
         _add_target_paces(data)
     return data
@@ -1041,7 +990,7 @@ def get_event(event_id: str, athlete_id: str = ATHLETE_ID) -> Any:
         event_id: The event ID.
         athlete_id: Athlete ID (defaults to configured athlete).
     """
-    return _get(
+    return icu.get(
         f"/api/v1/athlete/{_aid(athlete_id)}/events/{_path_id(event_id, 'event_id')}"
     )
 
@@ -1062,14 +1011,11 @@ def create_event(
         athlete_id: Athlete ID (defaults to configured athlete).
         upsert_on_uid: If True, update the event with matching uid instead of creating a new one.
     """
-    with _client() as c:
-        r = c.post(
-            f"/api/v1/athlete/{_aid(athlete_id)}/events",
-            json=event,
-            params={"upsertOnUid": upsert_on_uid},
-        )
-        r.raise_for_status()
-        return _json_or_status(r)
+    return icu.post(
+        f"/api/v1/athlete/{_aid(athlete_id)}/events",
+        json=event,
+        params={"upsertOnUid": upsert_on_uid},
+    )
 
 
 @mcp.tool(annotations=_IDEMPOTENT_WRITE)
@@ -1081,7 +1027,7 @@ def update_event(event_id: str, fields: dict, athlete_id: str = ATHLETE_ID) -> A
         fields: Dict of fields to update.
         athlete_id: Athlete ID (defaults to configured athlete).
     """
-    return _put(
+    return icu.put(
         f"/api/v1/athlete/{_aid(athlete_id)}/events/{_path_id(event_id, 'event_id')}",
         json=fields,
     )
@@ -1095,7 +1041,7 @@ def delete_event(event_id: str, athlete_id: str = ATHLETE_ID) -> dict:
         event_id: The event ID.
         athlete_id: Athlete ID (defaults to configured athlete).
     """
-    return _delete(
+    return icu.delete(
         f"/api/v1/athlete/{_aid(athlete_id)}/events/{_path_id(event_id, 'event_id')}"
     )
 
@@ -1115,7 +1061,9 @@ def bulk_delete_events(
         events: List of dicts, each with 'id' and/or 'external_id'.
         athlete_id: Athlete ID (defaults to configured athlete).
     """
-    return _put(f"/api/v1/athlete/{_aid(athlete_id)}/events/bulk-delete", json=events)
+    return icu.put(
+        f"/api/v1/athlete/{_aid(athlete_id)}/events/bulk-delete", json=events
+    )
 
 
 @mcp.tool(annotations=_ADDITIVE_WRITE)
@@ -1148,14 +1096,11 @@ def bulk_create_events(
         "upsertOnUid": upsert_on_uid,
         "updatePlanApplied": update_plan_applied,
     }
-    with _client() as c:
-        r = c.post(
-            f"/api/v1/athlete/{_aid(athlete_id)}/events/bulk",
-            json=events,
-            params=params,
-        )
-        r.raise_for_status()
-        return _json_or_status(r)
+    return icu.post(
+        f"/api/v1/athlete/{_aid(athlete_id)}/events/bulk",
+        json=events,
+        params=params,
+    )
 
 
 # ── Workouts ──────────────────────────────────────────────────────────────────
@@ -1168,7 +1113,7 @@ def list_workouts(athlete_id: str = ATHLETE_ID) -> Any:
     Args:
         athlete_id: Athlete ID (defaults to configured athlete).
     """
-    return _get(f"/api/v1/athlete/{_aid(athlete_id)}/workouts")
+    return icu.get(f"/api/v1/athlete/{_aid(athlete_id)}/workouts")
 
 
 @mcp.tool(annotations=_READ_ONLY)
@@ -1179,7 +1124,7 @@ def get_workout(workout_id: str, athlete_id: str = ATHLETE_ID) -> Any:
         workout_id: The workout ID.
         athlete_id: Athlete ID (defaults to configured athlete).
     """
-    return _get(
+    return icu.get(
         f"/api/v1/athlete/{_aid(athlete_id)}/workouts/{_path_id(workout_id, 'workout_id')}"
     )
 
@@ -1192,7 +1137,7 @@ def create_workout(workout: dict, athlete_id: str = ATHLETE_ID) -> Any:
         workout: Dict with workout fields (name, description, workout_doc, etc.).
         athlete_id: Athlete ID (defaults to configured athlete).
     """
-    return _post(f"/api/v1/athlete/{_aid(athlete_id)}/workouts", json=workout)
+    return icu.post(f"/api/v1/athlete/{_aid(athlete_id)}/workouts", json=workout)
 
 
 @mcp.tool(annotations=_IDEMPOTENT_WRITE)
@@ -1204,7 +1149,7 @@ def update_workout(workout_id: str, fields: dict, athlete_id: str = ATHLETE_ID) 
         fields: Dict of fields to update.
         athlete_id: Athlete ID (defaults to configured athlete).
     """
-    return _put(
+    return icu.put(
         f"/api/v1/athlete/{_aid(athlete_id)}/workouts/{_path_id(workout_id, 'workout_id')}",
         json=fields,
     )
@@ -1218,7 +1163,7 @@ def delete_workout(workout_id: str, athlete_id: str = ATHLETE_ID) -> dict:
         workout_id: The workout ID.
         athlete_id: Athlete ID (defaults to configured athlete).
     """
-    return _delete(
+    return icu.delete(
         f"/api/v1/athlete/{_aid(athlete_id)}/workouts/{_path_id(workout_id, 'workout_id')}"
     )
 
@@ -1233,7 +1178,7 @@ def list_folders(athlete_id: str = ATHLETE_ID) -> Any:
     Args:
         athlete_id: Athlete ID (defaults to configured athlete).
     """
-    return _get(f"/api/v1/athlete/{_aid(athlete_id)}/folders")
+    return icu.get(f"/api/v1/athlete/{_aid(athlete_id)}/folders")
 
 
 @mcp.tool(annotations=_ADDITIVE_WRITE)
@@ -1244,7 +1189,7 @@ def create_folder(folder: dict, athlete_id: str = ATHLETE_ID) -> Any:
         folder: Dict with folder fields (name, description).
         athlete_id: Athlete ID (defaults to configured athlete).
     """
-    return _post(f"/api/v1/athlete/{_aid(athlete_id)}/folders", json=folder)
+    return icu.post(f"/api/v1/athlete/{_aid(athlete_id)}/folders", json=folder)
 
 
 @mcp.tool(annotations=_IDEMPOTENT_WRITE)
@@ -1256,7 +1201,7 @@ def update_folder(folder_id: str, fields: dict, athlete_id: str = ATHLETE_ID) ->
         fields: Dict of fields to update.
         athlete_id: Athlete ID (defaults to configured athlete).
     """
-    return _put(
+    return icu.put(
         f"/api/v1/athlete/{_aid(athlete_id)}/folders/{_path_id(folder_id, 'folder_id')}",
         json=fields,
     )
@@ -1270,7 +1215,7 @@ def delete_folder(folder_id: str, athlete_id: str = ATHLETE_ID) -> dict:
         folder_id: The folder ID.
         athlete_id: Athlete ID (defaults to configured athlete).
     """
-    return _delete(
+    return icu.delete(
         f"/api/v1/athlete/{_aid(athlete_id)}/folders/{_path_id(folder_id, 'folder_id')}"
     )
 
@@ -1296,7 +1241,7 @@ def get_athlete_summary(
     params: dict = {"start": start, "end": end}
     if tags:
         params["tags"] = tags
-    return _get(f"/api/v1/athlete/{_aid(athlete_id)}/athlete-summary", params=params)
+    return icu.get(f"/api/v1/athlete/{_aid(athlete_id)}/athlete-summary", params=params)
 
 
 @mcp.tool(annotations=_READ_ONLY)
@@ -1306,7 +1251,7 @@ def get_athlete(athlete_id: str = ATHLETE_ID) -> Any:
     Args:
         athlete_id: Athlete ID (defaults to configured athlete).
     """
-    return _get(f"/api/v1/athlete/{_aid(athlete_id)}")
+    return icu.get(f"/api/v1/athlete/{_aid(athlete_id)}")
 
 
 # ── Sport settings ────────────────────────────────────────────────────────────
@@ -1409,7 +1354,7 @@ def get_sport_settings(
         full: Return all fields instead of the coaching-relevant subset.
         athlete_id: Athlete ID (defaults to configured athlete).
     """
-    s = _get(_sport_settings_path(athlete_id, sport))
+    s = icu.get(_sport_settings_path(athlete_id, sport))
     if not full:
         s = {k: s.get(k) for k in _SPORT_SUMMARY_FIELDS}
     return _describe_sport_settings(s)
@@ -1543,7 +1488,7 @@ def update_sport_settings(
         _check_zones(name, requested.get(name))
 
     path = _sport_settings_path(athlete_id, sport)
-    current = _get(path)
+    current = icu.get(path)
     for name in ("hr_zones", "pace_zones"):
         new, old = requested.get(name), current.get(name)
         if new is not None and isinstance(old, list) and old and len(new) != len(old):
@@ -1572,10 +1517,10 @@ def update_sport_settings(
     # With recalc_hr_zones and no changed values, resend the (identical) requested
     # values so the write still happens and zones are recalculated.
     body = changes or requested
-    updated = _put(path, json=body, params={"recalcHrZones": recalc_hr_zones})
+    updated = icu.put(path, json=body, params={"recalcHrZones": recalc_hr_zones})
     if "id" not in updated:
-        # Empty PUT body (_put returned a status dict): read back the stored settings.
-        updated = _get(path)
+        # Empty PUT body (icu.put returned a status dict): read back the stored settings.
+        updated = icu.get(path)
     report = {}
     for k in changes:
         before, after = current.get(k), updated.get(k)

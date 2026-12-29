@@ -6,6 +6,7 @@ This file provides guidance to AI coding agents when working with code in this r
 
 ```bash
 uv sync                          # install/update dependencies
+uv run pytest                    # run the test suite
 uv run python server.py          # run the MCP server
 uv run fastmcp run server.py     # run via fastmcp CLI
 uv run fastmcp dev server.py     # run with inspector UI
@@ -14,11 +15,11 @@ uv run fastmcp inspect server.py # list tools and schemas
 
 ## Architecture
 
-Everything lives in `server.py`. It creates a single `FastMCP` instance (`mcp`) and registers all tools directly on it using `@mcp.tool`. There are no separate modules.
+Two modules: `icu_client.py` (HTTP layer) and `server.py` (tools). `server.py` creates a single `FastMCP` instance (`mcp`) and registers all tools directly on it using `@mcp.tool`, and calls the API through `import icu_client as icu` (`icu.get`, `icu.post`, `icu.put`, `icu.delete`).
 
-**Auth:** Basic auth with the literal username `API_KEY` and the actual key as the password. Loaded from `.env` via `python-dotenv`. The `_client()` helper constructs an `httpx.Client` per call.
+**Auth:** Basic auth with the literal username `API_KEY` and the actual key as the password. Loaded from `.env` via `python-dotenv` in `icu_client.py`. `icu_client._get_client()` returns a lazily created module-level `httpx.Client` singleton reused across calls (keep-alive, with idle connections retired after 30 s via `keepalive_expiry` so reuse never hits a stale socket); it is never closed between calls and is thread-safe for the concurrent fetches in `search_intervals`.
 
-**HTTP helpers:** `_get`, `_post`, `_put`, `_delete` wrap `httpx` and call `raise_for_status()` — errors propagate as exceptions directly to the MCP caller. `_get`/`_put` drop `None` and `""` params via `_clean()` (never send empty filters); `_put` tolerates empty response bodies. Array query params are comma-joined with `_csv()`.
+**HTTP helpers:** `icu.get`, `icu.post`, `icu.put`, `icu.delete` (defined in `icu_client.py`) wrap `httpx` and call `raise_for_status()` — errors propagate as exceptions directly to the MCP caller. `get`/`put` drop `None` and `""` params via `icu_client._clean()` (never send empty filters); `post`/`put` tolerate empty response bodies via `icu_client._json_or_status()`. Array query params are comma-joined with `_csv()` in `server.py`.
 
 **Default athlete:** `ATHLETE_ID` defaults to `i0` (the authenticated user). Every tool accepts an `athlete_id` override. All URLs build the ID through `_aid()`, which maps `i0` → `0`: the live API returns 403 for `i0` but accepts `0` or the real ID.
 
@@ -45,6 +46,8 @@ Everything lives in `server.py`. It creates a single `FastMCP` instance (`mcp`) 
 - Wellness: sending `null` for a field means "unchanged"; a string field can be emptied with `""` but not reset to null.
 - `sft-analysis` returns 200 `INSUFFICIENT_DATA` ("The activity has no test") rather than an error when no test is detected.
 - `f1`/`f2`/`f3` on curve endpoints are marked required but are optional: every call works without them, so they are never sent.
+
+**Tests:** `tests/` (pytest, also run in CI). Tool tests fake `icu.get/post/put/delete` via monkeypatch (see `tests/conftest.py`) and assert request shapes and the server's own transformations — never live Intervals.icu data. `tests/test_client.py` exercises the real client over `httpx.MockTransport`; `tests/test_helpers.py` covers the pure logic (validation, pace math) with no HTTP at all.
 
 ## Environment variables
 
